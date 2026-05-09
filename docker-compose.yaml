@@ -1,0 +1,47 @@
+services:
+  prometheus:
+    image: prom/prometheus:v3.11.1
+    container_name: pb-prometheus
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --web.enable-otlp-receiver
+      - --web.enable-admin-api
+      - --storage.tsdb.path=/prometheus
+      - --log.level=debug
+      - --enable-feature=otlp-deltatocumulative
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prom-data:/prometheus
+    ulimits:
+      nofile:
+        soft: 65536
+        hard: 65536
+
+  elasticsearch:
+    image: docker.elastic.co/elasticsearch/elasticsearch:9.4.0
+    container_name: pb-elasticsearch
+    # 32 GB total RAM for the ES container, 16 GB JVM heap (ES's default 50% rule).
+    # Override either via env: e.g. ES_MEM=64g ES_HEAP=32g make bench-es
+    mem_limit: ${ES_MEM:-32g}
+    environment:
+      - discovery.type=single-node
+      - xpack.security.enabled=false
+      - bootstrap.memory_lock=true
+      - ES_JAVA_OPTS=-Xms${ES_HEAP:-16g} -Xmx${ES_HEAP:-16g}
+    ulimits:
+      memlock:
+        soft: -1
+        hard: -1
+      nofile:
+        soft: 65536
+        hard: 65536
+    ports:
+      - "9200:9200"
+    volumes:
+      - es-data:/usr/share/elasticsearch/data
+
+volumes:
+  prom-data:
+  es-data:

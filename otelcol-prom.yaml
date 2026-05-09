@@ -1,0 +1,43 @@
+receivers:
+  metricsgen:
+    start_time: "2026-05-08T00:00:00Z"
+    end_time:   "2026-05-09T00:00:00Z"
+    interval: 10s
+    real_time: false
+    exit_after_end: true
+    exit_after_end_timeout: 10m
+    seed: 123
+    scenarios:
+      - path: builtin/hostmetrics
+        scale: 10000
+
+processors:
+  batch:
+    send_batch_size: 8192
+    timeout: 1s
+
+exporters:
+  otlphttp/prom:
+    endpoint: http://localhost:9090/api/v1/otlp
+    compression: gzip
+    encoding: proto
+    sending_queue:
+      enabled: true
+      num_consumers: 16
+      queue_size: 100000
+      block_on_overflow: true
+
+service:
+  telemetry:
+    metrics:
+      readers:
+        - pull:
+            exporter:
+              prometheus:
+                host: 0.0.0.0
+                port: 8888
+  pipelines:
+    metrics:
+      receivers:  [metricsgen]
+      processors: [batch]
+      exporters:  [otlphttp/prom]

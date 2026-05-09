@@ -1,0 +1,46 @@
+receivers:
+  metricsgen:
+    # ES TSDS only allows writes inside [now - look_back_time, now + look_ahead_time].
+    # The Makefile computes wall-clock-aligned timestamps and exports them.
+    start_time: "${env:ES_START_TIME}"
+    end_time:   "${env:ES_END_TIME}"
+    interval: 10s
+    real_time: false
+    exit_after_end: true
+    exit_after_end_timeout: 2m
+    seed: 123
+    scenarios:
+      - path: builtin/hostmetrics
+        scale: 100
+
+processors:
+  batch:
+    send_batch_size: 8192
+    timeout: 1s
+
+exporters:
+  otlphttp/es:
+    metrics_endpoint: http://localhost:9200/_otlp/v1/metrics
+    compression: gzip
+    encoding: proto
+    timeout: 60s
+    sending_queue:
+      enabled: true
+      num_consumers: 8
+      queue_size: 50000
+      block_on_overflow: true
+
+service:
+  telemetry:
+    metrics:
+      readers:
+        - pull:
+            exporter:
+              prometheus:
+                host: 0.0.0.0
+                port: 8888
+  pipelines:
+    metrics:
+      receivers:  [metricsgen]
+      processors: [batch]
+      exporters:  [otlphttp/es]
